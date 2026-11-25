@@ -58,7 +58,7 @@ pub struct DownloadRow {
 }
 
 /// Most recent download of a file.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct LastDownload {
     pub timemodified: i64,
     pub saved_path: String,

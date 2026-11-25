@@ -4,18 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-`moodle-cli` is a Rust CLI for any Moodle site with the mobile web service enabled. It has two subcommands:
+`moodle-cli` is a Rust CLI for any Moodle site with the mobile web service enabled. It has three subcommands:
 
 - `status`: lists open work (assignments, quizzes, other actionable calendar events). Items not seen before are marked with a red `(new!)`.
 - `download`: an interactive picker. Choose a course, then multi-select its files. One xdg-desktop-portal FileChooser picks a folder and all files are saved there, then the tool asks "Download other files?".
+- `sync`: non-interactive. Mirrors courses, assignments/events and course files into Obsidian notes (`[vault]` in config.toml) and deadlines into a vdir of `.ics` files.
 
-Both subcommands cover in-progress courses by default. The global `--favourite` flag limits them to favourited courses.
+All subcommands cover in-progress courses by default. The global `--favourite` flag limits them to favourited courses.
 
 ## Commands
 
 ```sh
 cargo run -- status [--days N] [--favourite]   # N defaults to 21
 cargo run -- download [--favourite]
+cargo run -- sync [--download] [--favourite]     # needs [vault] in config.toml
 cargo test                                      # unit tests, no network
 prek run --all-files                            # fmt (pre-commit stage)
 prek run --all-files --hook-stage pre-push      # clippy, rust-analyzer, tests
@@ -36,6 +38,9 @@ prek run --all-files --hook-stage pre-push      # clippy, rust-analyzer, tests
   - `todo_items`: key `assign:<id>` / `quiz:<id>` / `event:<id>`, with `first_seen` and `last_seen`.
   - `downloads`: one row per saved file (URL, timemodified, path, time).
 - `src/fmt.rs`: ANSI colours, relative dates and sizes.
+- `src/vault.rs`: line-based YAML frontmatter editing (no YAML dependency). `Note::set` only touches its key's line(s), so user keys and the body survive. `Vault::scan` indexes notes by `moodle_key` (`course:<id>`, `assign:<id>`, `event:<id>`, `file:<url without query>`).
+- `src/sync.rs`: the `sync` flow. Owned keys are written with `set`; user keys (`status`, `read`, `folder`, `semester`, `sync_materials`) only with `set_default`. Downloads whose file moved are relocated by file name inside the course `folder`. Exams and dated todos are read back from notes for the calendar.
+- `src/ical.rs`: renders one VEVENT per file (`moodle-cli-<id>.ics`) and rewrites a file only if it changed apart from DTSTAMP; prunes its own stale files.
 
 ## Conventions
 
