@@ -42,6 +42,11 @@ impl Client {
         Ok(Self { http, base, token })
     }
 
+    /// Site address without a trailing slash.
+    pub fn site(&self) -> &str {
+        &self.base
+    }
+
     pub async fn call<T: DeserializeOwned>(&self, function: &str, params: Params) -> Result<T> {
         let mut form = vec![
             ("wstoken".to_string(), self.token.clone()),
@@ -227,6 +232,8 @@ pub struct Course {
     pub fullname: String,
     #[serde(default)]
     pub viewurl: String,
+    #[serde(default)]
+    pub startdate: i64,
 }
 
 impl Course {
@@ -255,6 +262,8 @@ pub struct Event {
     pub eventtype: Option<String>,
     #[serde(default)]
     pub action: Option<Action>,
+    #[serde(default)]
+    pub url: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -279,6 +288,8 @@ pub struct Assignment {
     pub name: String,
     #[serde(default)]
     pub duedate: Option<i64>,
+    #[serde(default)]
+    pub intro: String,
     #[serde(default)]
     pub introattachments: Vec<FileEntry>,
 }
@@ -345,6 +356,8 @@ pub struct Section {
 #[derive(Debug, Deserialize)]
 pub struct Module {
     pub name: String,
+    #[serde(default)]
+    pub url: Option<String>,
     #[serde(default)]
     pub contents: Vec<FileEntry>,
 }

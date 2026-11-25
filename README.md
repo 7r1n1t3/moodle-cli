@@ -4,6 +4,7 @@
 
 - **`status`**: open assignments, quizzes and other due items for your courses, with submission state. Items you haven't seen before are marked with a red `(new!)`.
 - **`download`**: pick a course, select files from it, and save them through your desktop's file chooser. The tool remembers what you downloaded and where.
+- **`sync`**: write courses, assignments and course files as notes into an [Obsidian](https://obsidian.md) vault, and deadlines as `.ics` files into a calendar folder (vdir) for vdirsyncer.
 
 ```
 $ moodle-cli status
@@ -77,6 +78,33 @@ The first run marks everything `(new!)`. After that, only new items get the mark
 4. Answer whether you want to download other files.
 
 Files you already downloaded show `(downloaded DD.MM → path)`. If the file changed on Moodle since then, they show `(updated)` instead.
+
+### `sync`
+
+Needs a `[vault]` section in `config.toml`:
+
+```toml
+[vault]
+root = "~/TUD"                       # vault root (the folder with .obsidian)
+notes = "Studium"                    # folder inside the vault for the notes (default: Studium)
+calendar = "~/.calendars/studium"    # optional: vdir that gets one .ics per deadline/exam
+calendar_sync = "vdirsyncer sync"    # optional: run when the calendar folder changed
+```
+
+```sh
+moodle-cli sync              # update notes and calendar
+moodle-cli sync --download   # also download new/updated files into each course's `folder`
+```
+
+It writes:
+
+- `Courses/<course>.md`: one note per course.
+- `Assignments/<course>/<name>.md`: assignments (with submission state, grade and description) and other actionable events such as quizzes.
+- `Materials/<course>/<file>.md`: one note per course file. `state` is `new` (not downloaded), `downloaded`, `updated` (newer on Moodle) or `missing` (downloaded, but the file is gone). `file` links the local copy.
+
+Notes are found by their `moodle_key`, so you can move and rename them. Sync only overwrites the keys it owns. Your own keys (`status`, `read`, `folder`, …) and the note body after creation are left alone. Set `folder` on a course note (relative to the vault root) to enable `--download` for it and to find files you moved within it. Set `sync_materials: false` to skip a course's files.
+
+The calendar gets assignment and quiz deadlines (with a reminder one day before, unless submitted), plus `type: exam` notes (`date`, optional `end`, `room`) and `type: todo` notes with a `due` date from anywhere in the notes folder.
 
 ## Data
 

@@ -5,8 +5,11 @@ mod config;
 mod db;
 mod download;
 mod fmt;
+mod ical;
 mod portal;
 mod status;
+mod sync;
+mod vault;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -40,6 +43,13 @@ enum Command {
     },
     /// Pick course files and save them
     Download,
+    /// Write course, assignment and material notes into the Obsidian vault
+    /// and deadlines into the calendar folder (see `[vault]` in config.toml)
+    Sync {
+        /// Also download new and updated files into each course's `folder`
+        #[arg(long)]
+        download: bool,
+    },
 }
 
 fn now() -> i64 {
@@ -57,7 +67,7 @@ async fn main() -> Result<()> {
     let Some(config) = config::load(cli.url, cli.token)? else {
         std::process::exit(1);
     };
-    let client = api::Client::new(config.url, config.token)?;
+    let client = api::Client::new(config.url.clone(), config.token.clone())?;
     let mut db = db::Db::open_default()?;
     let classification = if cli.favourite {
         "favourites"
@@ -69,5 +79,18 @@ async fn main() -> Result<()> {
     match cli.command {
         Command::Status { days } => status::run(&client, &mut db, &courses, days, now()).await,
         Command::Download => download::run(&client, &db, courses, now).await,
+        Command::Sync { download } => {
+            let Some(vault) = &config.vault else {
+                anyhow::bail!(
+                    "no [vault] section in {}: set `root` (and optionally `notes`, `calendar`)",
+                    config::path()?.display()
+                );
+            };
+            let opts = sync::Options {
+                download,
+                all_courses: !cli.favourite,
+            };
+            sync::run(&client, &db, &courses, vault, opts, now()).await
+        }
     }
 }

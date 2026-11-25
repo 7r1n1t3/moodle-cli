@@ -16,6 +16,14 @@ url = ""
 # Web service token: Moodle → Preferences → Security keys →
 # copy the key of the "Moodle mobile web service" (<url>/user/managetoken.php).
 token = ""
+
+# Optional: `moodle-cli sync` writes course, assignment and material notes
+# into an Obsidian vault and deadlines into a calendar folder.
+# [vault]
+# root = "~/TUD"                         # vault root (folder that holds .obsidian)
+# notes = "Studium"                      # folder inside the vault for the notes
+# calendar = "~/.calendars/studium"      # vdir for .ics files (optional)
+# calendar_sync = "vdirsyncer sync"      # run after the calendar changed (optional)
 "#;
 
 #[derive(Debug, Default, Deserialize)]
@@ -25,6 +33,43 @@ struct File {
     url: String,
     #[serde(default)]
     token: String,
+    #[serde(default)]
+    vault: Option<VaultFile>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VaultFile {
+    root: String,
+    #[serde(default = "default_notes")]
+    notes: String,
+    #[serde(default)]
+    calendar: Option<String>,
+    #[serde(default)]
+    calendar_sync: Option<String>,
+}
+
+fn default_notes() -> String {
+    "Studium".into()
+}
+
+/// Where `sync` writes notes and calendar events.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Vault {
+    /// Vault root; file links in notes are relative to it.
+    pub root: PathBuf,
+    /// Folder for the notes, inside `root`.
+    pub notes: PathBuf,
+    pub calendar: Option<PathBuf>,
+    pub calendar_sync: Option<String>,
+}
+
+/// Expand a leading `~/`.
+fn expand(p: &str) -> PathBuf {
+    match (p.strip_prefix("~/"), dirs::home_dir()) {
+        (Some(rest), Some(home)) => home.join(rest),
+        _ => PathBuf::from(p),
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -32,6 +77,7 @@ pub struct Config {
     /// Site address without a trailing slash.
     pub url: String,
     pub token: String,
+    pub vault: Option<Vault>,
 }
 
 pub fn path() -> Result<PathBuf> {
@@ -84,7 +130,19 @@ fn resolve(file: File, url: Option<String>, token: Option<String>, path: &Path) 
             path.display()
         );
     }
-    Ok(Config { url, token })
+    let vault = file.vault.map(|v| {
+        let root = expand(v.root.trim());
+        Vault {
+            notes: root.join(v.notes.trim()),
+            root,
+            calendar: v
+                .calendar
+                .filter(|c| !c.trim().is_empty())
+                .map(|c| expand(c.trim())),
+            calendar_sync: v.calendar_sync.filter(|c| !c.trim().is_empty()),
+        }
+    });
+    Ok(Config { url, token, vault })
 }
 
 fn create_template(path: &Path) -> Result<()> {
@@ -146,6 +204,7 @@ mod tests {
         File {
             url: url.into(),
             token: token.into(),
+            vault: None,
         }
     }
 
@@ -163,7 +222,8 @@ mod tests {
             c,
             Config {
                 url: "https://b.example".into(),
-                token: "filetok".into()
+                token: "filetok".into(),
+                vault: None,
             }
         );
         let c = resolve(
@@ -183,6 +243,19 @@ mod tests {
         assert!(resolve(file("https://a.example", ""), None, None, p).is_err());
         assert!(resolve(file("moodle.example", "t"), None, None, p).is_err());
         assert!(resolve(file("ftp://a.example", "t"), None, None, p).is_err());
+    }
+
+    #[test]
+    fn vault_section() {
+        let f: File = toml::from_str(
+            "url = \"https://a.example\"\ntoken = \"t\"\n[vault]\nroot = \"/v\"\ncalendar = \"/c\"\n",
+        )
+        .unwrap();
+        let c = resolve(f, None, None, Path::new("c.toml")).unwrap();
+        let v = c.vault.unwrap();
+        assert_eq!(v.notes, PathBuf::from("/v/Studium"));
+        assert_eq!(v.calendar, Some(PathBuf::from("/c")));
+        assert_eq!(v.calendar_sync, None);
     }
 
     #[test]
