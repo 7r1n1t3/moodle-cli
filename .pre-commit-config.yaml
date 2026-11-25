@@ -1,5 +1,5 @@
 # Hooks run by prek. Install with: prek install
-default_install_hook_types: [pre-commit, commit-msg]
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
 
 repos:
   - repo: local
@@ -10,6 +10,7 @@ repos:
         language: system
         types: [rust]
         pass_filenames: false
+        stages: [pre-commit]
 
       - id: cargo-clippy
         name: cargo clippy
@@ -17,6 +18,7 @@ repos:
         language: system
         types: [rust]
         pass_filenames: false
+        stages: [pre-push]
 
       - id: rust-analyzer
         name: rust-analyzer diagnostics
@@ -24,6 +26,7 @@ repos:
         language: system
         types: [rust]
         pass_filenames: false
+        stages: [pre-push]
 
       - id: cargo-test
         name: cargo test
@@ -31,6 +34,7 @@ repos:
         language: system
         types: [rust]
         pass_filenames: false
+        stages: [pre-push]
 
       - id: cog-verify
         name: cog verify (conventional commit message)

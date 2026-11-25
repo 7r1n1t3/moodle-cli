@@ -17,7 +17,8 @@ Both subcommands cover in-progress courses by default. The global `--favourite` 
 cargo run -- status [--days N] [--favourite]   # N defaults to 21
 cargo run -- download [--favourite]
 cargo test                                      # unit tests, no network
-prek run --all-files                            # fmt, clippy, rust-analyzer, tests
+prek run --all-files                            # fmt (pre-commit stage)
+prek run --all-files --hook-stage pre-push      # clippy, rust-analyzer, tests
 ```
 
 - Site URL and token come from `~/.config/moodle-cli/config.toml`; the global `--url`/`--token` flags override it (`src/config.rs`). If the file is missing, a template (mode 0600) and token instructions are printed and the program exits with status 1, unless both flags were given. For manual tests, point `XDG_CONFIG_HOME` and `XDG_DATA_HOME` at a temp dir so the real config and database stay untouched.
@@ -39,7 +40,7 @@ prek run --all-files                            # fmt, clippy, rust-analyzer, te
 ## Conventions
 
 - Commits follow Conventional Commits. The `commit-msg` hook runs `cog verify`, and `cog bump --auto` bumps the version and writes the changelog (see `cog.toml`).
-- Hooks are configured in `.pre-commit-config.yaml` and run by `prek`. `scripts/rust-analyzer-check` fails on rust-analyzer errors and warnings.
+- Hooks are configured in `.pre-commit-config.yaml` and run by `prek`: `cargo fmt` on commit, `cog verify` on the commit message, and clippy, rust-analyzer and tests on push. `scripts/rust-analyzer-check` fails on rust-analyzer errors and warnings.
 
 ### AI usage disclosure
 
